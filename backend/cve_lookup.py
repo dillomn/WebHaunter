@@ -53,23 +53,47 @@ async def lookup_cves_for_service(product: str, version: Optional[str] = None, c
     if skip:
         return []
 
-    if cpe:
-        # CPE-based lookup is version-exact — far less noise than keyword search
-        params = {"cpeName": cpe, "resultsPerPage": 10, "startIndex": 0}
-    elif version:
-        params = {"keywordSearch": f"{product} {version}", "resultsPerPage": 10, "startIndex": 0}
-    else:
-        params = {"keywordSearch": product, "resultsPerPage": 5, "startIndex": 0}
+    attempts = []
+    cpe23 = _to_cpe23(cpe) if cpe else None
+    if cpe23:
+        # CPE-based lookup is version-exact — far less noise than keyword search.
+        # virtualMatchString also matches CVEs whose configs give version *ranges*.
+        # NVD returns oldest first, so fetch the whole set and keep the newest below.
+        attempts.append({"virtualMatchString": cpe23, "resultsPerPage": 500, "startIndex": 0})
+    if version:
+        attempts.append({"keywordSearch": f"{product} {version}", "resultsPerPage": 10, "startIndex": 0})
+    elif not cpe23:
+        attempts.append({"keywordSearch": product, "resultsPerPage": 5, "startIndex": 0})
 
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            response = await client.get(NVD_API_BASE, params=params)
-            if response.status_code == 200:
-                data = response.json()
-                return _parse_nvd_response(data)
-            return []
+            for params in attempts:
+                response = await client.get(NVD_API_BASE, params=params)
+                if response.status_code == 200:
+                    cves = _parse_nvd_response(response.json())
+                    if cves:
+                        newest = sorted(cves, key=lambda x: x.get("published", ""), reverse=True)[:10]
+                        return sorted(newest, key=lambda x: (x.get("cvss_score") or 0), reverse=True)
+        return []
     except Exception:
         return []
+
+
+def _to_cpe23(cpe: str) -> Optional[str]:
+    """Convert nmap's CPE 2.2 URI (cpe:/a:vendor:product:version) to the CPE 2.3
+    formatted string NVD requires. Returns None when there is no version, since a
+    versionless CPE would match every CVE the product has ever had."""
+    if cpe.startswith("cpe:2.3:"):
+        parts = cpe.split(":")
+        return cpe if len(parts) > 5 and parts[5] not in ("", "*", "-") else None
+    if not cpe.startswith("cpe:/"):
+        return None
+    parts = cpe[len("cpe:/"):].split(":")
+    if len(parts) < 4 or not parts[3]:
+        return None
+    parts = [p or "*" for p in parts[:11]]
+    parts += ["*"] * (11 - len(parts))
+    return "cpe:2.3:" + ":".join(parts)
 
 
 async def enrich_nmap_results_with_cves(nmap_results: dict) -> dict:
