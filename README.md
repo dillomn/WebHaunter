@@ -21,6 +21,26 @@ Nmap-based network vulnerability scanner with CVE enrichment, multi-target sched
 
 ---
 
+## Screenshots
+
+> Demo data: a throwaway lab of deliberately outdated services (Apache 2.4.49, OpenSSH 7.6, MySQL 5.7, nginx 1.18) on an isolated network. CVEs are real NVD results.
+
+| | |
+|---|---|
+| ![Sign in](docs/screenshots/login.png) | ![Dashboard with scan history](docs/screenshots/dashboard.png) |
+| **Sign in:** JWT accounts, each user sees only their own scans | **Dashboard:** scan history with status |
+| ![New scan form](docs/screenshots/new-scan.png) | ![Recurring schedule with custom ports](docs/screenshots/new-schedule.png) |
+| **New scan:** labelled targets, CIDR ranges, JSON/CSV import | **Port scope & scheduling:** presets or any nmap port expression, run once or recurring |
+| ![Live scan progress](docs/screenshots/scan-progress.png) | ![Schedules tab](docs/screenshots/schedules.png) |
+| **Live progress** over Server-Sent Events | **Schedules:** run now, pause, delete |
+| ![Results with CVEs](docs/screenshots/results.png) | ![OpenSSH findings](docs/screenshots/results-ssh.png) |
+| **Results:** every open port enriched with NVD CVEs and CVSS severity | **Per-host findings:** e.g. regreSSHion (CVE-2024-6387) on OpenSSH 7.6 |
+
+![PDF report](docs/screenshots/pdf-report.png)
+**PDF export:** cover page, executive summary with severity counts, and per-service CVE details.
+
+---
+
 ## Requirements
 
 ### System dependencies
